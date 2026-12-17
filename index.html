@@ -569,6 +569,8 @@ P.search=function(){const pg={};let f1=!!LS.get('search.f1',false),list=[],opene
   const info=h('span',{class:'grow'}),back=h('button',{class:'btn sm',style:{display:'none'}},'← 목록으로 (Esc)');
   const memoBox=h('div',{class:'card',style:{display:'none',marginBottom:'8px',background:'#FFFBEA',borderColor:'#F1E2A8'}});
   const its=code=>{const a=itemsOf(code);return f1?a.filter(i=>{const l=parseLoc(i.loc);return l&&l.f===1;}):a;};
+  // 연 화면 순서: 1층 대표 → 포장실 → 나머지. 포장실 · 나머지는 각각 유효기간 짧은 순 (미확인은 맨 아래, 같으면 원래 순서)
+  const byExp=a=>{const l=a[0]&&parseLoc(a[0].loc),n=l&&l.f===1?1:0,pk=i=>str(i.loc).startsWith('포장실')?0:1;return [...a.slice(0,n),...a.slice(n).sort((x,y)=>{const i=expKey(x),j=expKey(y);return pk(x)-pk(y)||(i<j?-1:i>j?1:0);})];};
   const g=new Grid('search',STOCK_COLS(),{cls:expCls,open:i=>{if(!opened)open(list[i]);},esc:()=>{if(opened){close();g.el.focus();}},empty:'상품코드나 상품명을 입력하세요',rowMenu:(i,e)=>rowMenu(i,e)});
   const mode=seg(['전체','1층'],f1?1:0,i=>{f1=i===1;LS.set('search.f1',f1);updTabs();if(hasResult){const oc=opened&&opened.code;search(shown[0],shown[1]);if(oc){const p=list.find(x=>eq(x.code,oc));if(p)open(p);}}else info.textContent=modeTxt()+'상품코드나 상품명을 입력하세요';});
   const modeTxt=()=>f1?'[1층]  ':'';
@@ -579,9 +581,9 @@ P.search=function(){const pg={};let f1=!!LS.get('search.f1',false),list=[],opene
     list=sc.sort((x,y)=>x[0]-y[0]).map(x=>x[1]);opened=null;showList(0);}
   function showList(sel){g.hl=true;memoBox.style.display='none';pnEl.style.display='none';colsFor(false);g.o.empty=hasResult?'검색 결과가 없습니다':'상품코드나 상품명을 입력하세요';g.set(list.map(p=>{const a=its(p.code),m=a[0];return {code:p.code,loc:m?m.loc:'',name:p.name||(m?m.name:''),lot:m?m.lot:'',exp:m?expiry(m):'',box:p.box||'',ea:a.reduce((s,i)=>s+i.ea,0),memo:m?m.memo:'',_p:p};}),list.length?sel:-1);
     info.textContent=modeTxt()+'검색결과 '+fmt(list.length)+'건'+(f1?'  (1층에 재고가 있는 상품만, 재고 = 1층 합계)':'');back.style.display='none';}
-  function open(p){if(!p)return;opened=p;g.hl=false;const a=its(p.code);colsFor(true);g.o.empty=f1?'1층에 재고가 없는 상품입니다':'재고가 없는 상품입니다 (로케이션에 등록된 재고 없음)';
+  function open(p){if(!p)return;opened=p;g.hl=false;const a0=its(p.code),a=byExp(a0);colsFor(true);g.o.empty=f1?'1층에 재고가 없는 상품입니다':'재고가 없는 상품입니다 (로케이션에 등록된 재고 없음)';
     pnEl.textContent=p.code+'  ·  '+(p.name||nameOf(p.code));pnEl.style.display=isPhone()?'':'none';
-    g.set(a.map((it,i)=>stockRow(it,i===0&&a.length>1)),0);
+    g.set(a.map(it=>stockRow(it,it===a0[0]&&a.length>1)),0);
     info.textContent=modeTxt()+p.code+'  ·  '+(f1?'1층 ':'')+'로케이션 '+new Set(a.map(x=>x.loc)).size+'곳  ·  합계 '+fmt(a.reduce((s,x)=>s+x.ea,0))+' EA';back.style.display='';showMemo(p.code);g.el.focus();}
   function showMemo(code){const m=M.memos.get(code.toUpperCase());memoBox.innerHTML='';memoBox.style.display='block';
     memoBox.append(h('div',{class:'row',style:{alignItems:'center'}},h('span',{class:'b'},'📝 상품 메모'),h('span',{style:{flex:1,whiteSpace:'pre-wrap'}},m?m.text:''),m?h('span',{class:'muted',style:{fontSize:'12px'}},m.by+' · '+m.time.slice(5,16)):h('span',{class:'muted'},'메모 없음'),
